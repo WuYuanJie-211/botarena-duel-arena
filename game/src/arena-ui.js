@@ -48,10 +48,10 @@ function controlsHtml(prefix, log) {
     '<button class="act" id="' + prefix + '-back" title="step back">◀ step</button>' +
     '<button class="act primary" id="' + prefix + '-play">▶ play</button>' +
     '<button class="act" id="' + prefix + '-fwd" title="step forward">step ▶</button>' +
-    '<button class="act" id="' + prefix + '-swap">playing ' + state.playing + ' of 2 · seats ' +
+    '<button class="act" id="' + prefix + '-swap">P' + state.playing + ' · seats ' +
       (state.playing === 1 ? 'as drawn' : 'swapped') + '</button>' +
-    '<div class="seedhash"><div class="cap">SEED · DUEL-LOG HASH</div>' +
-    '<div class="big">' + esc(log.seed) + ' · #' + log.hash + '</div></div></div>';
+    '<div class="seedhash"><div class="cap">SEED / DUEL-LOG HASH</div>' +
+    '<div class="big">' + esc(log.seed) + ' / #' + log.hash + '</div></div></div>';
 }
 
 function botCardHtml(seat, bot, row, playing) {
@@ -68,7 +68,7 @@ function botCardHtml(seat, bot, row, playing) {
     '<div class="name">' + esc(bot.name) + '</div>' +
     '<div class="strategy">' + esc(bot.strategy) + '</div>' +
     '<div class="bidlabel">HIDDEN BID · ORDER #' + (row ? row.n : '—') + '</div>' +
-    '<div class="bid">' + bidLabel(bid) + (bid === null ? '' : ' <small>pts</small>') + '</div>' +
+    '<div class="bid">' + (bid === null ? 'PASS' : '<small>bid</small> ' + bid) + '</div>' +
     '<div class="valid ' + (valid ? 'ok' : 'bad') + '">' +
       (row ? (valid ? 'valid bid' + (wonHere ? ' · WINS +' + row.points + ' pts' : '') : 'invalid: ' + esc(reason)) : 'ready') + '</div>' +
     '<div class="bidlabel">CAPACITY LEFT</div>' +
@@ -76,18 +76,23 @@ function botCardHtml(seat, bot, row, playing) {
     '<div class="captext mono">' + capacity + ' / 24 units</div>' +
     '<div class="scorelabel">RUNNING SCORE · PLAYING ' + state.playing + '</div>' +
     '<div class="score">' + score + '</div>' +
-    '<div class="wontext">orders won so far: ' + won + ' · capacity spent: ' + (24 - capacity) + 'u</div></div>';
+    '<div class="wontext">orders won: ' + won + ' · spent: ' + (24 - capacity) + 'u</div></div>';
 }
 
 function orderStripHtml(playing) {
   return '<div class="orderstrip">' + playing.rows.map((row, i) => {
-    const cls = i + 1 === state.step ? ' current' : i + 1 > state.step ? ' future' : '';
-    const winCls = row.winnerSeat === 'A' ? ' winA' : row.winnerSeat === 'B' ? ' winB' : ' winNone';
-    const stamp = row.winnerSeat === null ? '<span class="stamp stampNone">–</span>'
+    const future = i + 1 > state.step;
+    const dead = row.ceiling <= row.cost;
+    const cls = (i + 1 === state.step ? ' current' : future ? ' future' : '') + (dead ? ' dead' : '');
+    // Unresolved orders carry no winner badge or win tint: pending only.
+    const winCls = future ? '' : row.winnerSeat === 'A' ? ' winA' : row.winnerSeat === 'B' ? ' winB' : ' winNone';
+    const stamp = future ? '<span class="stamp stampNone">…</span>'
+      : row.winnerSeat === null ? '<span class="stamp stampNone">–</span>'
       : '<span class="stamp stamp' + row.winnerSeat + '">' + row.winnerSeat + '</span>';
-    return '<div class="ordercell' + winCls + cls + '">' + stamp +
+    return '<div class="ordercell' + winCls + cls + '"' +
+      (dead ? ' title="ceiling ≤ cost: no valid bid possible"' : '') + '>' + stamp +
       '<div class="n">#' + row.n + '</div><div class="sz">' + row.size + 'u</div>' +
-      '<div class="ce">≤' + row.ceiling + ' pts</div></div>';
+      '<div class="ce">≤' + row.ceiling + ' pts' + (dead ? '<span class="deadmark">⊘</span>' : '') + '</div></div>';
   }).join('') + '</div>';
 }
 
@@ -107,23 +112,25 @@ function renderArena() {
     orderStripHtml(playing) + '</div>' +
     '<div class="whycard"><div class="whyhead">WHY THIS ORDER · LOWEST VALID BID WINS · EQUAL BIDS → SEAT A</div>' +
     '<div class="whytext">' + esc(row ? explainOrder(row, playing.seatAName, playing.seatBName) : 'Press play or step: both bots bid hidden on order #1.') + '</div>' +
-    '<div class="whynums">cost 3/unit · start capacity 24 · winner earns bid − cost</div></div></div>' +
+    '<div class="whynums">cost 3/unit · start capacity 24 · winner earns bid − cost<br>' +
+    '⊘ ceiling ≤ cost = no valid bid possible · … = pending</div></div></div>' +
     botCardHtml('B', botB, row, playing) + '</div>' +
     '<div class="bottomrow">' +
-    '<div class="card tile"><div class="tilehead">SEAT-SWAP SECOND PLAYING + COMBINED TOTAL (SAME 30 ORDERS)</div>' +
+    '<div class="card tile"><div class="tilehead">SEAT-SWAP P2 + COMBINED TOTAL (SAME 30 ORDERS)</div>' +
     '<div class="tilenums">P1 ' + esc(log.botAName) + ' ' + log.playings[0].scoreA + '–' + log.playings[0].scoreB + ' ' + esc(log.botBName) +
     ' · P2 swapped ' + other.seatAName + ' ' + log.playings[1].scoreA + '–' + log.playings[1].scoreB + ' ' + other.seatBName + '<br>' +
-    'TOTAL ' + esc(log.botAName) + ' ' + log.totalA + ' — ' + log.totalB + ' ' + esc(log.botBName) + ' · ' + esc(log.result) + '</div></div>' +
+    'TOTAL ' + log.totalA + ' — ' + log.totalB + ' · ' + esc(log.result) + '</div></div>' +
     '<div class="card tile"><div class="tilehead">60 ORDER VERDICTS IN THIS DUEL</div>' +
-    '<div class="tilenums">lowest ' + kinds.lowest + ' · tie→A ' + kinds.tieSeatA + ' · only-valid ' + kinds.onlyValid +
-    '<br>nobody ' + kinds.nobody + ' · passes ' + kinds.pass + ' · invalid ' + kinds.invalid + '</div></div>' +
+    '<div class="tilenums">lowest ' + kinds.lowest + ' · tie→A ' + kinds.tieSeatA +
+    '<br>only-valid ' + kinds.onlyValid + ' · nobody ' + kinds.nobody +
+    '<br>passes ' + kinds.pass + ' · invalid ' + kinds.invalid + '</div></div>' +
     '<div class="card tile"><div class="tilehead">6 BUILT-IN BOTS · DETERMINISTIC</div><div class="roster">' +
     REFERENCE_BOTS.map((bot) => '<span class="chip" style="border-color:' + bot.color + '">' + esc(bot.name) + '</span>').join('') +
     '</div></div></div>' +
-    '<div class="whycard" style="margin-top:10px"><div class="whytext" style="font-size:17px">' +
-    'Rules: 30 orders · size 1-5u · ceiling 8-28 pts · each bot starts each playing with 24 capacity · ' +
-    'hidden integer bid or pass · valid only if cost &lt; bid ≤ ceiling with capacity left · lowest valid wins · ' +
-    'equal bids → seat A · winner spends capacity, earns bid − cost · same orders twice, seats swapped · higher combined total wins.</div></div>';
+    '<div class="whycard" style="margin-top:8px"><div class="whytext" style="font-size:17px">' +
+    'Rules: 30 orders (1–5u, ceiling 8–28 pts), 24 capacity each playing. Hidden integer bid or pass; ' +
+    'valid only if cost &lt; bid ≤ ceiling. Lowest valid bid wins, ties go to seat A, and the winner ' +
+    'earns bid − cost. Same orders twice with seats swapped; higher combined total wins.</div></div>';
   wireControls('arena');
 }
 
@@ -153,7 +160,7 @@ function renderReplay() {
   document.getElementById('screen-replay').innerHTML =
     '<div class="replay-grid"><div class="card">' +
     '<h2 class="screenhead">Replay · playing ' + state.playing + ' of 2 <small>' + esc(playing.seatAName) +
-    ' (seat A, wins ties) vs ' + esc(playing.seatBName) + ' (seat B) · step ' + state.step + '/30</small></h2>' +
+    ' (A) vs ' + esc(playing.seatBName) + ' (B) · step ' + state.step + '/30</small></h2>' +
     logTableHtml(playing) + '</div>' +
     '<div><div class="card replay-seedhash"><div class="cap">SEED · DUEL-LOG HASH</div>' +
     '<div class="big">' + esc(log.seed) + '<br>#' + log.hash + '</div>' +
@@ -211,28 +218,42 @@ function renderCompare() {
     '<tr><td class="opp">vs ' + esc(row.opponentName) + ' · 8 seeds</td><td>' + row.totalX + '</td><td>' + row.totalY +
     '</td><td class="' + (row.delta >= 0 ? 'ok' : 'bad') + '">' + (row.delta >= 0 ? '+' : '') + row.delta +
     '</td><td>' + row.changed + '</td></tr>').join('');
-  const changedChips = cmp.changedOrders.slice(0, 18).map((c) =>
-    '<span class="chip">' + esc(c.opponentName) + ' s' + c.seed + ' P' + c.playing + ' #' + c.n +
-    ': v1 ' + (c.xWon ? '+' + c.xPoints : 'lost') + ' → v2 ' + (c.yWon ? '+' + c.yPoints : 'lost') + '</span>').join('');
+  // Split counters: changed slots (winner or points) vs winner flips.
+  // Chips sample winner flips only, interleaved across all 3 opponents.
+  const winnerFlips = cmp.changedOrders.filter((c) => c.xWon !== c.yWon);
+  const flipsByOpponent = opponents.map((opp) =>
+    winnerFlips.filter((c) => c.opponentName === opp.name));
+  const flipSample = [];
+  for (let k = 0; flipSample.length < 15; k++) {
+    for (const list of flipsByOpponent) {
+      if (list[k] && flipSample.length < 15) flipSample.push(list[k]);
+    }
+  }
+  const changedChips = flipSample.map((c) =>
+    '<span class="chip">' + esc(c.opponentName) + ' ' + c.seed + ' P' + c.playing + ' #' + c.n +
+    ': ' + (c.xWon ? '+' + c.xPoints : 'lost') + ' → ' + (c.yWon ? '+' + c.yPoints : 'lost') + '</span>').join('');
   document.getElementById('screen-compare').innerHTML =
     '<h2 class="screenhead">Version comparison · Taktik v1 → v2 <small>same 3 opponents · same 8 seeds ' +
     COMPARE_SEEDS[0] + '–' + COMPARE_SEEDS[COMPARE_SEEDS.length - 1] + ' · ' + cmp.duelsPerVersion + ' duels per version</small></h2>' +
     '<div class="compare-grid"><div class="card"><table class="compare">' +
-    '<tr><th>Opponent</th><th>v1 total</th><th>v2 total</th><th>Δ</th><th>orders changed</th></tr>' + oppRows +
+    '<tr><th>Opponent</th><th>v1 total</th><th>v2 total</th><th>Δ</th><th>slots changed</th></tr>' + oppRows +
     '<tr class="total"><td class="opp">TOTAL · duel wins v1 ' + cmp.winsX + ' → v2 ' + cmp.winsY + '</td><td>' + cmp.totalX +
     '</td><td>' + cmp.totalY + '</td><td class="' + (cmp.delta >= 0 ? 'ok' : 'bad') + '">' + (cmp.delta >= 0 ? '+' : '') + cmp.delta +
     '</td><td>' + cmp.changedOrders.length + '</td></tr></table>' +
     '<div style="margin-top:7px;font-weight:700">v1: ' + esc(cmp.versionXStrategy) + '<br>v2: ' + esc(cmp.versionYStrategy) + '</div></div>' +
-    '<div class="card tile"><div class="tilehead">ORDERS WHERE THE OUTCOME CHANGED (' + cmp.changedOrders.length + ' OF ' +
-    (cmp.duelsPerVersion * 60) + ' ORDER SLOTS)</div><div class="changedchips">' + changedChips + '</div></div></div>' +
+    '<div class="card tile"><div class="tilehead">' + cmp.changedOrders.length + ' OF ' +
+    (cmp.duelsPerVersion * 60) + ' ORDER SLOTS CHANGED · ' + winnerFlips.length + ' CHANGED THE WINNER</div>' +
+    '<div style="font-weight:700;margin-top:3px">sample of winner changes (v1 → v2) — ' + flipSample.length +
+    ' of ' + winnerFlips.length + ', across all 3 opponents</div>' +
+    '<div class="changedchips">' + changedChips + '</div></div></div>' +
     '<div class="devrow"><div class="card"><div class="tilehead" style="font-size:13px;font-weight:900;letter-spacing:1px;color:#8d6e00">' +
     'DEVELOPER PAGE · BOT INTERFACE</div><pre class="code">' + esc(iface.signature) + '\n' + esc(iface.example) + '</pre>' +
-    '<div style="font-weight:700;margin-top:6px">' + iface.rules.map(esc).join(' · ') + '</div></div>' +
+    '<div style="font-weight:700;margin-top:6px">' + iface.rules.map(esc).join(' ') + '</div></div>' +
     '<div class="card"><div class="tilehead" style="font-size:13px;font-weight:900;letter-spacing:1px;color:#8d6e00">' +
     'DUEL LOG · JSON EXPORT / IMPORT · SEED ' + esc(log.seed) + ' #' + log.hash + '</div>' +
     '<div class="devbtns"><button class="act primary" id="dev-download">⬇ export JSON</button>' +
     '<button class="act" id="dev-copy">copy JSON</button>' +
-    '<button class="act" id="dev-import">import pasted JSON</button>' +
+    '<button class="act" id="dev-import">import pasted</button>' +
     '<label class="act" style="cursor:pointer">import file<input type="file" id="dev-file" accept=".json" style="display:none"></label>' +
     '<span class="status" id="dev-status"></span></div>' +
     '<textarea class="json" id="dev-json">' + esc(exportDuelLogJson(log).slice(0, 900)) + '\n…</textarea></div></div>';
@@ -293,7 +314,16 @@ function wireControls(prefix) {
   };
 }
 
+const COUNTS_BY_SCREEN = {
+  arena: '30 orders · 6 bots · 1 duel · 2 playings',
+  replay: '30 orders · 6 bots · 1 duel · 2 playings',
+  league: '30 orders · 6 bots · 15 duels · 15 seeds',
+  compare: '30 orders · 6 bots · 24 duels/version · 8 seeds',
+};
+
 function renderAll() {
+  document.getElementById('counts').innerHTML = COUNTS_BY_SCREEN[state.screen] +
+    '<br>cost 3/unit · lowest valid bid wins · seat A wins ties';
   renderArena();
   renderReplay();
   renderLeague();

@@ -7,7 +7,8 @@
 // only if cost < bid <= ceiling and capacityLeft >= size; lowest valid wins.
 
 export const BOT_INTERFACE_SIGNATURE =
-  'decide(state) -> integer bid | null   // state: {size, ceiling, cost, capacityLeft, ordersLeft, seat, score, rng}';
+  'decide(state) -> integer bid | null\n' +
+  '// state: {size, ceiling, cost, capacityLeft, ordersLeft, seat, rng}';
 
 export const BOT_INTERFACE_EXAMPLE = [
   'const myBot = {',
@@ -26,11 +27,9 @@ export function describeBotInterface() {
     signature: BOT_INTERFACE_SIGNATURE,
     example: BOT_INTERFACE_EXAMPLE,
     rules: [
-      'return an integer bid, or null to pass',
-      'valid only if cost < bid <= ceiling and capacityLeft >= size',
-      'lowest valid bid wins; equal bids go to seat A',
-      'winner spends size capacity, earns bid - cost points',
-      'use state.rng (seeded) — never Math.random',
+      'Return an integer bid, or null to pass.',
+      'Valid only if cost < bid ≤ ceiling; lowest valid bid wins, ties go to seat A.',
+      'Winner earns bid − cost. Use seeded state.rng, never Math.random.',
     ],
   };
 }
