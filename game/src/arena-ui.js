@@ -256,7 +256,8 @@ function renderCompare() {
     '<button class="act" id="dev-import">import pasted</button>' +
     '<label class="act" style="cursor:pointer">import file<input type="file" id="dev-file" accept=".json" style="display:none"></label>' +
     '<span class="status" id="dev-status"></span></div>' +
-    '<textarea class="json" id="dev-json">' + esc(exportDuelLogJson(log).slice(0, 900)) + '\n…</textarea></div></div>';
+    '<textarea class="json" id="dev-json">' + esc(exportDuelLogJson(log)) + '</textarea>' +
+    '<div class="jsoncap">full log in box — scroll down for all 30 orders</div></div></div>';
   document.getElementById('dev-download').onclick = () => downloadDuelLogJson(currentLog());
   document.getElementById('dev-copy').onclick = async () => {
     await navigator.clipboard.writeText(exportDuelLogJson(currentLog()));
