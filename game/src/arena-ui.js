@@ -243,8 +243,8 @@ function renderCompare() {
     '<div style="margin-top:7px;font-weight:700">v1: ' + esc(cmp.versionXStrategy) + '<br>v2: ' + esc(cmp.versionYStrategy) + '</div></div>' +
     '<div class="card tile"><div class="tilehead">' + cmp.changedOrders.length + ' OF ' +
     (cmp.duelsPerVersion * 60) + ' ORDER SLOTS CHANGED · ' + winnerFlips.length + ' CHANGED THE WINNER</div>' +
-    '<div style="font-weight:700;margin-top:3px">sample of winner changes (v1 → v2) — ' + flipSample.length +
-    ' of ' + winnerFlips.length + ', across all 3 opponents</div>' +
+    '<div style="font-weight:700;margin-top:3px">sample of Taktik winner changes (v1 → v2), seed ' +
+    flipSample[0].seed + ' — ' + flipSample.length + ' of ' + winnerFlips.length + '</div>' +
     '<div class="changedchips">' + changedChips + '</div></div></div>' +
     '<div class="devrow"><div class="card"><div class="tilehead" style="font-size:13px;font-weight:900;letter-spacing:1px;color:#8d6e00">' +
     'DEVELOPER PAGE · BOT INTERFACE</div><pre class="code">' + esc(iface.signature) + '\n' + esc(iface.example) + '</pre>' +
